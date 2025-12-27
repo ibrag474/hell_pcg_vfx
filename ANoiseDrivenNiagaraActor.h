@@ -11,42 +11,38 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Math/UnrealMathUtility.h"
 
+#include "Poisson.h"
+
 #include "ANoiseDrivenNiagaraActor.generated.h"
 
 UCLASS()
-class HELL_API AANoiseDrivenNiagaraActor : public AActor
+class HELL_API ANoiseNiagaraActor : public AActor
 {
 	GENERATED_BODY()
-	
-public:	
-	// Sets default values for this actor's properties
-	AANoiseDrivenNiagaraActor();
+
+public:
+	ANoiseNiagaraActor();
 
 protected:
-	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
-
-private:
-	// Niagara component
-	UPROPERTY(VisibleAnywhere, Category = "Niagara")
-	UNiagaraComponent* NiagaraComponent;
-
-	// Assign this in Editor
+public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
 	UNiagaraSystem* NiagaraSystem;
 
-	// Noise parameters
-	UPROPERTY(EditAnywhere, Category = "Noise")
-	float NoiseScale = 0.01f;
+	UPROPERTY(EditAnywhere, Category = "Poisson")
+	int32 EmitterCount = 100;
 
-	UPROPERTY(EditAnywhere, Category = "Noise")
-	float NoiseAmplitude = 500.0f;
+	UPROPERTY(EditAnywhere, Category = "Poisson")
+	float MinDistance = 200.f;
 
-	UPROPERTY(EditAnywhere, Category = "Noise")
-	float TimeScale = 0.2f;
+	UPROPERTY(EditAnywhere, Category = "Poisson")
+	float AreaSize = 100.f;
 
+	UPROPERTY(EditAnywhere, Category = "Poisson")
+	float FixedZ = 0.f;
+
+private:
+	UPROPERTY()
+	TArray<UNiagaraComponent*> SpawnedEmitters;
 };

@@ -3,46 +3,53 @@
 
 #include "ANoiseDrivenNiagaraActor.h"
 
-// Sets default values
-AANoiseDrivenNiagaraActor::AANoiseDrivenNiagaraActor()
-{
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
 
-	NiagaraComponent = CreateDefaultSubobject<UNiagaraComponent>(TEXT("NiagaraComponent"));
-	RootComponent = NiagaraComponent;
+ANoiseNiagaraActor::ANoiseNiagaraActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
 }
 
-// Called when the game starts or when spawned
-void AANoiseDrivenNiagaraActor::BeginPlay()
+void ANoiseNiagaraActor::BeginPlay()
 {
 	Super::BeginPlay();
-	
-	if (NiagaraSystem)
+
+	if (!NiagaraSystem)
 	{
-		NiagaraComponent->SetAsset(NiagaraSystem);
-		NiagaraComponent->Activate();
+		UE_LOG(LogTemp, Warning, TEXT("NiagaraSystem not assigned"));
+		return;
 	}
-}
 
-// Called every frame
-void AANoiseDrivenNiagaraActor::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
+	const FVector ActorOrigin = GetActorLocation();
 
-	const float Time = GetWorld()->GetTimeSeconds() * TimeScale;
-
-	const FVector NoiseInput(
-		Time,
-		Time * 1.37f,
-		Time * 2.11f
+	TArray<FVector> Locations = Poisson::Generate2D(
+		MinDistance,
+		AreaSize,
+		EmitterCount,
+		FixedZ
 	);
 
-	const float NoiseValue = FMath::PerlinNoise3D(NoiseInput) * NoiseAmplitude;
+	for (const FVector& Location : Locations)
+	{
+		FVector WorldLocation = ActorOrigin + Location;
 
-	FVector NewLocation = GetActorLocation();
-	NewLocation.Z = NoiseValue;
+		// Optional debug visualization
+		DrawDebugSphere(
+			GetWorld(),
+			Location,
+			40.f,
+			8,
+			FColor::Green,
+			true
+		);
 
-	SetActorLocation(NewLocation);
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(),
+			NiagaraSystem,
+			Location,
+			FRotator::ZeroRotator,
+			FVector::OneVector,
+			true,   // auto destroy
+			true    // auto activate
+		);
+	}
 }
-
