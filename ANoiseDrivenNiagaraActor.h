@@ -26,6 +26,8 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	void ActivateRandomEmitters();
+
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
 	UNiagaraSystem* NiagaraSystem;
@@ -45,4 +47,6 @@ public:
 private:
 	UPROPERTY()
 	TArray<UNiagaraComponent*> SpawnedEmitters;
+
+	FTimerHandle ActivationTimerHandle;
 };

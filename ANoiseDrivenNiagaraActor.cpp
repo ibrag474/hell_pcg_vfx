@@ -42,14 +42,45 @@ void ANoiseNiagaraActor::BeginPlay()
 			true
 		);
 
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 			GetWorld(),
 			NiagaraSystem,
 			Location,
 			FRotator::ZeroRotator,
 			FVector::OneVector,
-			true,   // auto destroy
-			true    // auto activate
+			false,   // auto destroy
+			false    // auto activate
 		);
+
+		if (NiagaraComp)
+		{
+			SpawnedEmitters.Add(NiagaraComp);
+		}
+	}
+
+	GetWorld()->GetTimerManager().SetTimer(
+		ActivationTimerHandle,
+		this,
+		&ANoiseNiagaraActor::ActivateRandomEmitters,
+		0.1f, // every 0.1 seconds
+		true
+	);
+}
+
+void ANoiseNiagaraActor::ActivateRandomEmitters()
+{
+	if (SpawnedEmitters.Num() == 0) return;
+
+	const int32 NumToActivate = FMath::RandRange(1, 3);
+
+	for (int32 i = 0; i < NumToActivate; ++i)
+	{
+		int32 Index = FMath::RandRange(0, SpawnedEmitters.Num() - 1);
+		UNiagaraComponent* Emitter = SpawnedEmitters[Index];
+
+		if (Emitter && !Emitter->IsActive())
+		{
+			Emitter->Activate(true);
+		}
 	}
 }
