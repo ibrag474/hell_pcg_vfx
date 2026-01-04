@@ -28,9 +28,15 @@ protected:
 
 	void ActivateRandomEmitters();
 
+	void StartGasEmission(UNiagaraComponent* SmokeEmitter);
+	void StopGasEmission(UNiagaraComponent* SmokeEmitter);
+
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
-	UNiagaraSystem* NiagaraSystem;
+	UNiagaraSystem* LavaSplashNiagaraSystem;
+
+	UPROPERTY(EditAnywhere, Category = "Niagara")
+	UNiagaraSystem* SmokeNiagaraSystem;
 
 	UPROPERTY(EditAnywhere, Category = "Poisson")
 	int32 EmitterCount = 100;
@@ -46,7 +52,10 @@ public:
 
 private:
 	UPROPERTY()
-	TArray<UNiagaraComponent*> SpawnedEmitters;
+	TArray<UNiagaraComponent*> SpawnedSplashEmitters;
+	
+	UPROPERTY()
+	TArray<UNiagaraComponent*> SpawnedSmokeEmitters;
 
-	FTimerHandle ActivationTimerHandle;
+	FTimerHandle LavaSplashActivationTimerHandle;
 };

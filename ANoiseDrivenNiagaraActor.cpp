@@ -13,9 +13,15 @@ void ANoiseNiagaraActor::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (!NiagaraSystem)
+	if (!LavaSplashNiagaraSystem)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("NiagaraSystem not assigned"));
+		UE_LOG(LogTemp, Warning, TEXT("LavaSplashNiagaraSystem not assigned"));
+		return;
+	}
+
+	if (!SmokeNiagaraSystem) 
+	{
+		UE_LOG(LogTemp, Warning, TEXT("SmokeNiagaraSystem not assigned"));
 		return;
 	}
 
@@ -42,9 +48,9 @@ void ANoiseNiagaraActor::BeginPlay()
 			true
 		);
 
-		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+		UNiagaraComponent* LavaSplashNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 			GetWorld(),
-			NiagaraSystem,
+			LavaSplashNiagaraSystem,
 			Location,
 			FRotator::ZeroRotator,
 			FVector::OneVector,
@@ -52,14 +58,29 @@ void ANoiseNiagaraActor::BeginPlay()
 			false    // auto activate
 		);
 
-		if (NiagaraComp)
+		if (LavaSplashNiagaraComp)
 		{
-			SpawnedEmitters.Add(NiagaraComp);
+			SpawnedSplashEmitters.Add(LavaSplashNiagaraComp);
+		}
+
+		UNiagaraComponent* SmokeNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(),
+			SmokeNiagaraSystem,
+			Location,
+			FRotator::ZeroRotator,
+			FVector::OneVector,
+			false,   // auto destroy
+			false    // auto activate
+		);
+
+		if (SmokeNiagaraComp)
+		{
+			SpawnedSmokeEmitters.Add(SmokeNiagaraComp);
 		}
 	}
 
 	GetWorld()->GetTimerManager().SetTimer(
-		ActivationTimerHandle,
+		LavaSplashActivationTimerHandle,
 		this,
 		&ANoiseNiagaraActor::ActivateRandomEmitters,
 		0.1f, // every 0.1 seconds
@@ -69,18 +90,64 @@ void ANoiseNiagaraActor::BeginPlay()
 
 void ANoiseNiagaraActor::ActivateRandomEmitters()
 {
-	if (SpawnedEmitters.Num() == 0) return;
+	if (SpawnedSplashEmitters.Num() == 0) return;
 
 	const int32 NumToActivate = FMath::RandRange(1, 3);
 
 	for (int32 i = 0; i < NumToActivate; ++i)
 	{
-		int32 Index = FMath::RandRange(0, SpawnedEmitters.Num() - 1);
-		UNiagaraComponent* Emitter = SpawnedEmitters[Index];
+		int32 Index = FMath::RandRange(0, SpawnedSplashEmitters.Num() - 1);
+		UNiagaraComponent* LavaSplashEmitter = SpawnedSplashEmitters[Index];
 
-		if (Emitter && !Emitter->IsActive())
+		if (LavaSplashEmitter && !LavaSplashEmitter->IsActive())
 		{
-			Emitter->Activate(true);
+			LavaSplashEmitter->Activate(true);
 		}
+
+		UNiagaraComponent* SmokeEmitter = SpawnedSmokeEmitters[Index];
+
+		if (SmokeEmitter)
+		{
+			FTimerHandle LocalTimerHandle;
+
+			GetWorld()->GetTimerManager().SetTimer(
+				LocalTimerHandle,         // Timer handle
+				[this, SmokeEmitter]()
+				{
+					StartGasEmission(SmokeEmitter);
+				},
+				2.0f,                     // every 0.1 seconds
+				false                     // false = call only once
+			);
+		}
+	}
+}
+
+void ANoiseNiagaraActor::StartGasEmission(UNiagaraComponent* SmokeEmitter)
+{
+	FTimerHandle LocalTimerHandle;
+
+	if (SmokeEmitter)
+	{
+		SmokeEmitter->SetVariableBool(TEXT("User.EmitGas"), true);
+		SmokeEmitter->Activate(true);
+
+		GetWorld()->GetTimerManager().SetTimer(
+			LocalTimerHandle,         // Timer handle
+			[this, SmokeEmitter]()
+			{
+				StopGasEmission(SmokeEmitter);
+			},
+			2.0f,                     // every 0.1 seconds
+			false                     // false = call only once
+		);
+	}
+}
+
+void ANoiseNiagaraActor::StopGasEmission(UNiagaraComponent* SmokeEmitter)
+{
+	if (SmokeEmitter)
+	{
+		SmokeEmitter->SetVariableBool(TEXT("User.EmitGas"), false);
 	}
 }
