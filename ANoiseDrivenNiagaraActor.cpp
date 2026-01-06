@@ -63,10 +63,13 @@ void ANoiseNiagaraActor::BeginPlay()
 			SpawnedSplashEmitters.Add(LavaSplashNiagaraComp);
 		}
 
+		FVector SmokeLocation = Location;
+		SmokeLocation.Z -= 70.f;
+
 		UNiagaraComponent* SmokeNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 			GetWorld(),
 			SmokeNiagaraSystem,
-			Location,
+			SmokeLocation,
 			FRotator::ZeroRotator,
 			FVector::OneVector,
 			false,   // auto destroy
@@ -83,7 +86,7 @@ void ANoiseNiagaraActor::BeginPlay()
 		LavaSplashActivationTimerHandle,
 		this,
 		&ANoiseNiagaraActor::ActivateRandomEmitters,
-		0.1f, // every 0.1 seconds
+		1.0f, // every 0.1 seconds
 		true
 	);
 }
@@ -99,7 +102,7 @@ void ANoiseNiagaraActor::ActivateRandomEmitters()
 		int32 Index = FMath::RandRange(0, SpawnedSplashEmitters.Num() - 1);
 		UNiagaraComponent* LavaSplashEmitter = SpawnedSplashEmitters[Index];
 
-		if (LavaSplashEmitter && !LavaSplashEmitter->IsActive())
+		if (LavaSplashEmitter /*&& !LavaSplashEmitter->IsActive()*/)
 		{
 			LavaSplashEmitter->Activate(true);
 		}
@@ -116,7 +119,7 @@ void ANoiseNiagaraActor::ActivateRandomEmitters()
 				{
 					StartGasEmission(SmokeEmitter);
 				},
-				2.0f,                     // every 0.1 seconds
+				0.7f,                     // every 0.1 seconds
 				false                     // false = call only once
 			);
 		}
@@ -138,7 +141,7 @@ void ANoiseNiagaraActor::StartGasEmission(UNiagaraComponent* SmokeEmitter)
 			{
 				StopGasEmission(SmokeEmitter);
 			},
-			2.0f,                     // every 0.1 seconds
+			0.5f,                     // every 0.1 seconds
 			false                     // false = call only once
 		);
 	}
