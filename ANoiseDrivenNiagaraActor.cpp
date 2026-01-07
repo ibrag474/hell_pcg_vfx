@@ -25,6 +25,21 @@ void ANoiseNiagaraActor::BeginPlay()
 		return;
 	}
 
+	SpawnEmitters();
+
+	FTimerHandle RelocateTimerHandle;
+
+	GetWorld()->GetTimerManager().SetTimer(
+		RelocateTimerHandle,
+		this,
+		&ANoiseNiagaraActor::RelocateEmittersSmooth,
+		10.0f,
+		true
+	);
+}
+
+void ANoiseNiagaraActor::SpawnEmitters()
+{
 	const FVector ActorOrigin = GetActorLocation();
 
 	TArray<FVector> Locations = Poisson::Generate2D(
@@ -45,7 +60,8 @@ void ANoiseNiagaraActor::BeginPlay()
 			40.f,
 			8,
 			FColor::Green,
-			true
+			false,
+			10.f
 		);
 
 		UNiagaraComponent* LavaSplashNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
@@ -102,7 +118,7 @@ void ANoiseNiagaraActor::ActivateRandomEmitters()
 		int32 Index = FMath::RandRange(0, SpawnedSplashEmitters.Num() - 1);
 		UNiagaraComponent* LavaSplashEmitter = SpawnedSplashEmitters[Index];
 
-		if (LavaSplashEmitter /*&& !LavaSplashEmitter->IsActive()*/)
+		if (LavaSplashEmitter)
 		{
 			LavaSplashEmitter->Activate(true);
 		}
@@ -153,4 +169,54 @@ void ANoiseNiagaraActor::StopGasEmission(UNiagaraComponent* SmokeEmitter)
 	{
 		SmokeEmitter->SetVariableBool(TEXT("User.EmitGas"), false);
 	}
+}
+
+void ANoiseNiagaraActor::RelocateEmittersSmooth()
+{
+	FTimerHandle CleanupTimerHandle;
+	// Store old emitters
+	TArray<UNiagaraComponent*> OldSplash = SpawnedSplashEmitters;
+	TArray<UNiagaraComponent*> OldSmoke = SpawnedSmokeEmitters;
+
+	// Clear arrays (important!)
+	SpawnedSplashEmitters.Empty();
+	SpawnedSmokeEmitters.Empty();
+
+	// Spawn new emitters immediately
+	SpawnEmitters();
+
+	for (UNiagaraComponent* Smoke : OldSmoke)
+	{
+		if (Smoke)
+		{
+			Smoke->SetVariableBool(TEXT("User.EmitGas"), false);
+		}
+	}
+
+	// Final cleanup AFTER fade time
+	GetWorld()->GetTimerManager().SetTimer(
+		CleanupTimerHandle,
+		[OldSplash, OldSmoke]()
+		{
+			for (UNiagaraComponent* C : OldSplash)
+			{
+				if (C)
+				{
+					//C->DeactivateImmediate();
+					C->DestroyComponent();
+				}
+			}
+
+			for (UNiagaraComponent* C : OldSmoke)
+			{
+				if (C)
+				{
+					C->DeactivateImmediate();
+					C->DestroyComponent();
+				}
+			}
+		},
+		5.5f,
+		false
+	);
 }

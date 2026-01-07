@@ -26,10 +26,11 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	void SpawnEmitters();
 	void ActivateRandomEmitters();
-
 	void StartGasEmission(UNiagaraComponent* SmokeEmitter);
 	void StopGasEmission(UNiagaraComponent* SmokeEmitter);
+	void RelocateEmittersSmooth();
 
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
