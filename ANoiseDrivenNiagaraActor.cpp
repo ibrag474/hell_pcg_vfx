@@ -33,7 +33,7 @@ void ANoiseNiagaraActor::BeginPlay()
 		RelocateTimerHandle,
 		this,
 		&ANoiseNiagaraActor::RelocateEmittersSmooth,
-		10.0f,
+		60.0f,
 		true
 	);
 }
@@ -51,23 +51,29 @@ void ANoiseNiagaraActor::SpawnEmitters()
 
 	for (const FVector& Location : Locations)
 	{
-		FVector WorldLocation = ActorOrigin + Location;
+		FVector FloorHitLocation;
+
+		// Clamp to procedural hell floor
+		if (!GetFloorHit(Location, FloorHitLocation, nullptr))
+		{
+			continue; // no floor found, skip spawn
+		}
 
 		// Optional debug visualization
 		DrawDebugSphere(
 			GetWorld(),
-			Location,
+			FloorHitLocation,
 			40.f,
 			8,
 			FColor::Green,
 			false,
-			10.f
+			60.f
 		);
 
 		UNiagaraComponent* LavaSplashNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 			GetWorld(),
 			LavaSplashNiagaraSystem,
-			Location,
+			FloorHitLocation,
 			FRotator::ZeroRotator,
 			FVector::OneVector,
 			false,   // auto destroy
@@ -79,8 +85,8 @@ void ANoiseNiagaraActor::SpawnEmitters()
 			SpawnedSplashEmitters.Add(LavaSplashNiagaraComp);
 		}
 
-		FVector SmokeLocation = Location;
-		SmokeLocation.Z -= 70.f;
+		FVector SmokeLocation = FloorHitLocation;
+		SmokeLocation.Z -= 50.f;
 
 		UNiagaraComponent* SmokeNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
 			GetWorld(),
@@ -102,7 +108,7 @@ void ANoiseNiagaraActor::SpawnEmitters()
 		LavaSplashActivationTimerHandle,
 		this,
 		&ANoiseNiagaraActor::ActivateRandomEmitters,
-		1.0f, // every 0.1 seconds
+		FMath::RandRange(0.5f, 1.f), // every 0.1 seconds
 		true
 	);
 }
@@ -135,7 +141,7 @@ void ANoiseNiagaraActor::ActivateRandomEmitters()
 				{
 					StartGasEmission(SmokeEmitter);
 				},
-				0.7f,                     // every 0.1 seconds
+				0.1f,                     // every 0.1 seconds
 				false                     // false = call only once
 			);
 		}
@@ -157,7 +163,7 @@ void ANoiseNiagaraActor::StartGasEmission(UNiagaraComponent* SmokeEmitter)
 			{
 				StopGasEmission(SmokeEmitter);
 			},
-			0.5f,                     // every 0.1 seconds
+			0.25f,                     // every 0.1 seconds
 			false                     // false = call only once
 		);
 	}
@@ -219,4 +225,33 @@ void ANoiseNiagaraActor::RelocateEmittersSmooth()
 		5.5f,
 		false
 	);
+}
+
+bool ANoiseNiagaraActor::GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor)
+{
+	UWorld* World = GetWorld();
+	if (!World) return false;
+
+	FVector Start = FVector(XYLocation.X, XYLocation.Y, 10000.f);
+	FVector End = FVector(XYLocation.X, XYLocation.Y, -10000.f);
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.bTraceComplex = true;
+	Params.AddIgnoredActor(IgnoreActor);
+
+	bool bHit = World->LineTraceSingleByChannel(
+		Hit,
+		Start,
+		End,
+		ECC_Visibility,
+		Params
+	);
+
+	if (bHit)
+	{
+		OutHitLocation = Hit.ImpactPoint;
+	}
+
+	return bHit;
 }

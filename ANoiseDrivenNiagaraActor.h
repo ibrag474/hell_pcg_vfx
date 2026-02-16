@@ -31,6 +31,7 @@ protected:
 	void StartGasEmission(UNiagaraComponent* SmokeEmitter);
 	void StopGasEmission(UNiagaraComponent* SmokeEmitter);
 	void RelocateEmittersSmooth();
+	bool GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor);
 
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
