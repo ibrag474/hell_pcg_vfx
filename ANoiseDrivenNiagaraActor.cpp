@@ -26,16 +26,6 @@ void ANoiseNiagaraActor::BeginPlay()
 	}
 
 	SpawnEmitters();
-
-	FTimerHandle RelocateTimerHandle;
-
-	GetWorld()->GetTimerManager().SetTimer(
-		RelocateTimerHandle,
-		this,
-		&ANoiseNiagaraActor::RelocateEmittersSmooth,
-		60.0f,
-		true
-	);
 }
 
 void ANoiseNiagaraActor::SpawnEmitters()
@@ -83,6 +73,7 @@ void ANoiseNiagaraActor::SpawnEmitters()
 		if (LavaSplashNiagaraComp)
 		{
 			SpawnedSplashEmitters.Add(LavaSplashNiagaraComp);
+			SplashLocations.Add(FloorHitLocation);
 		}
 
 		FVector SmokeLocation = FloorHitLocation;
@@ -107,43 +98,50 @@ void ANoiseNiagaraActor::SpawnEmitters()
 	GetWorld()->GetTimerManager().SetTimer(
 		LavaSplashActivationTimerHandle,
 		this,
-		&ANoiseNiagaraActor::ActivateRandomEmitters,
-		FMath::RandRange(0.5f, 1.f), // every 0.1 seconds
+		&ANoiseNiagaraActor::ActivateEmittersByNoise,
+		FMath::RandRange(2.0f, 5.0f), // every 0.1 seconds
 		true
 	);
 }
 
-void ANoiseNiagaraActor::ActivateRandomEmitters()
+void ANoiseNiagaraActor::ActivateEmittersByNoise()
 {
 	if (SpawnedSplashEmitters.Num() == 0) return;
 
-	const int32 NumToActivate = FMath::RandRange(1, 3);
+	float Time = GetWorld()->GetTimeSeconds();
 
-	for (int32 i = 0; i < NumToActivate; ++i)
+	for (int32 i = 0; i < SpawnedSplashEmitters.Num(); ++i)
 	{
-		int32 Index = FMath::RandRange(0, SpawnedSplashEmitters.Num() - 1);
-		UNiagaraComponent* LavaSplashEmitter = SpawnedSplashEmitters[Index];
+		UNiagaraComponent* Splash = SpawnedSplashEmitters[i];
+		UNiagaraComponent* Smoke = SpawnedSmokeEmitters.IsValidIndex(i)
+			? SpawnedSmokeEmitters[i]
+			: nullptr;
 
-		if (LavaSplashEmitter)
+		if (!Splash || !SplashLocations.IsValidIndex(i))
+			continue;
+
+		FVector Pos = SplashLocations[i];
+
+		// 3D evolving simplex-style noise using UE Perlin
+		float NoiseValue = FMath::PerlinNoise3D(
+			FVector(
+				Pos.X * NoiseScale,
+				Pos.Y * NoiseScale,
+				Time * NoiseSpeed
+			)
+		);
+
+		// Normalize from [-1,1] to [0,1]
+		NoiseValue = (NoiseValue + 1.f) * 0.5f;
+
+		if (NoiseValue > ActivationThreshold)
 		{
-			LavaSplashEmitter->Activate(true);
-		}
+			Splash->Activate(true);
 
-		UNiagaraComponent* SmokeEmitter = SpawnedSmokeEmitters[Index];
-
-		if (SmokeEmitter)
-		{
-			FTimerHandle LocalTimerHandle;
-
-			GetWorld()->GetTimerManager().SetTimer(
-				LocalTimerHandle,         // Timer handle
-				[this, SmokeEmitter]()
-				{
-					StartGasEmission(SmokeEmitter);
-				},
-				0.1f,                     // every 0.1 seconds
-				false                     // false = call only once
-			);
+			if (Smoke)
+			{
+				StartGasEmission(Smoke);
+			}
 		}
 	}
 }
@@ -175,56 +173,6 @@ void ANoiseNiagaraActor::StopGasEmission(UNiagaraComponent* SmokeEmitter)
 	{
 		SmokeEmitter->SetVariableBool(TEXT("User.EmitGas"), false);
 	}
-}
-
-void ANoiseNiagaraActor::RelocateEmittersSmooth()
-{
-	FTimerHandle CleanupTimerHandle;
-	// Store old emitters
-	TArray<UNiagaraComponent*> OldSplash = SpawnedSplashEmitters;
-	TArray<UNiagaraComponent*> OldSmoke = SpawnedSmokeEmitters;
-
-	// Clear arrays (important!)
-	SpawnedSplashEmitters.Empty();
-	SpawnedSmokeEmitters.Empty();
-
-	// Spawn new emitters immediately
-	SpawnEmitters();
-
-	for (UNiagaraComponent* Smoke : OldSmoke)
-	{
-		if (Smoke)
-		{
-			Smoke->SetVariableBool(TEXT("User.EmitGas"), false);
-		}
-	}
-
-	// Final cleanup AFTER fade time
-	GetWorld()->GetTimerManager().SetTimer(
-		CleanupTimerHandle,
-		[OldSplash, OldSmoke]()
-		{
-			for (UNiagaraComponent* C : OldSplash)
-			{
-				if (C)
-				{
-					//C->DeactivateImmediate();
-					C->DestroyComponent();
-				}
-			}
-
-			for (UNiagaraComponent* C : OldSmoke)
-			{
-				if (C)
-				{
-					C->DeactivateImmediate();
-					C->DestroyComponent();
-				}
-			}
-		},
-		5.5f,
-		false
-	);
 }
 
 bool ANoiseNiagaraActor::GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor)

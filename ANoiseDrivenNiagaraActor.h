@@ -27,10 +27,9 @@ protected:
 	virtual void BeginPlay() override;
 
 	void SpawnEmitters();
-	void ActivateRandomEmitters();
+	void ActivateEmittersByNoise();
 	void StartGasEmission(UNiagaraComponent* SmokeEmitter);
 	void StopGasEmission(UNiagaraComponent* SmokeEmitter);
-	void RelocateEmittersSmooth();
 	bool GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor);
 
 public:
@@ -52,12 +51,24 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Poisson")
 	float FixedZ = 0.f;
 
+	UPROPERTY(EditAnywhere, Category = "Noise")
+	float NoiseScale = 0.002f;
+
+	UPROPERTY(EditAnywhere, Category = "Noise")
+	float NoiseSpeed = 0.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Noise")
+	float ActivationThreshold = 0.6f;
+
 private:
 	UPROPERTY()
 	TArray<UNiagaraComponent*> SpawnedSplashEmitters;
 	
 	UPROPERTY()
 	TArray<UNiagaraComponent*> SpawnedSmokeEmitters;
+
+	UPROPERTY()
+	TArray<FVector> SplashLocations;
 
 	FTimerHandle LavaSplashActivationTimerHandle;
 };
