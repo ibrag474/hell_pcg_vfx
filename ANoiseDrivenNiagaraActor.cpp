@@ -11,28 +11,15 @@ ANoiseNiagaraActor::ANoiseNiagaraActor()
 {
     PrimaryActorTick.bCanEverTick = false;
 
-    // Default CA parameters
+    CellUpdateInterval = 0.2f;      // CA propagation
+
     HeatSpreadThreshold = 2;
-    HotProbability = 0.01f;  // small chance per CA update
-    CellUpdateInterval = 0.2f; // seconds
+    CoolingChance = 0.2f;
 }
 
 void ANoiseNiagaraActor::BeginPlay()
 {
     Super::BeginPlay();
-
-    if (!LavaSplashNiagaraSystem)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("LavaSplashNiagaraSystem not assigned"));
-        return;
-    }
-
-    if (!SmokeNiagaraSystem)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("SmokeNiagaraSystem not assigned"));
-        return;
-    }
-
     SpawnEmitters();
 }
 
@@ -48,131 +35,157 @@ void ANoiseNiagaraActor::SpawnEmitters()
 
         DrawDebugSphere(GetWorld(), FloorHitLocation, 40.f, 8, FColor::Green, false, 60.f);
 
-        // Spawn Lava Splash
-        UNiagaraComponent* LavaSplashNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-            GetWorld(), LavaSplashNiagaraSystem, FloorHitLocation, FRotator::ZeroRotator, FVector::OneVector, false, false
-        );
+        UNiagaraComponent* Splash = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+            GetWorld(), LavaSplashNiagaraSystem,
+            FloorHitLocation,
+            FRotator::ZeroRotator,
+            FVector::OneVector,
+            false, false);
 
-        if (LavaSplashNiagaraComp)
+        if (Splash)
         {
-            SpawnedSplashEmitters.Add(LavaSplashNiagaraComp);
+            SpawnedSplashEmitters.Add(Splash);
             SplashLocations.Add(FloorHitLocation);
         }
 
-        // Spawn Smoke
         FVector SmokeLocation = FloorHitLocation;
         SmokeLocation.Z -= 50.f;
 
-        UNiagaraComponent* SmokeNiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
-            GetWorld(), SmokeNiagaraSystem, SmokeLocation, FRotator::ZeroRotator, FVector::OneVector, false, false
-        );
+        UNiagaraComponent* Smoke = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+            GetWorld(), SmokeNiagaraSystem,
+            SmokeLocation,
+            FRotator::ZeroRotator,
+            FVector::OneVector,
+            false, false);
 
-        if (SmokeNiagaraComp)
+        if (Smoke)
         {
-            SpawnedSmokeEmitters.Add(SmokeNiagaraComp);
+            SpawnedSmokeEmitters.Add(Smoke);
         }
     }
 
-    // Initialize Cellular Automata
-    int32 NumEmitters = SpawnedSplashEmitters.Num();
-    CellStates.Init(0, NumEmitters);
-    NextCellStates.Init(0, NumEmitters);
+    int32 Num = SpawnedSplashEmitters.Num();
+    CellStates.Init(0, Num);
+    NextCellStates.Init(0, Num);
 
-    // Seed 1–2 initial hotspots
-    if (NumEmitters > 0)
-    {
-        int32 SeedIndex = FMath::RandRange(0, NumEmitters - 1);
-        CellStates[SeedIndex] = 2; // HOT
-        if (NumEmitters > 1)
-        {
-            int32 SeedIndex2 = FMath::RandRange(0, NumEmitters - 1);
-            if (SeedIndex2 != SeedIndex)
-                CellStates[SeedIndex2] = 2;
-        }
-    }
-
-    // Activation Timer (Noise + Hotspots) every 2 seconds
+    // Timer 1: Perlin SEEDS hotspots
     GetWorld()->GetTimerManager().SetTimer(
         LavaSplashActivationTimerHandle,
         this,
-        &ANoiseNiagaraActor::ActivateEmittersByNoise,
+        &ANoiseNiagaraActor::RunSimulationStep,
         2.0f,
         true
     );
-
-    // Cellular Automata Timer updates faster (0.2s) for smooth propagation
-    GetWorld()->GetTimerManager().SetTimer(
-        CellularAutomataTimerHandle,
-        this,
-        &ANoiseNiagaraActor::UpdateCellularAutomata,
-        CellUpdateInterval,
-        true,
-        0.5f // slight delay so activation starts first
-    );
 }
 
-void ANoiseNiagaraActor::ActivateEmittersByNoise()
+void ANoiseNiagaraActor::RunSimulationStep()
 {
-    if (SpawnedSplashEmitters.Num() == 0) return;
+    SeedHotspotsFromPerlin();     // Step 1: generate seeds
+    UpdateCellularAutomata();     // Step 2: propagate once
+}
 
+void ANoiseNiagaraActor::SeedHotspotsFromPerlin()
+{
     float Time = GetWorld()->GetTimeSeconds();
 
-    UE_LOG(LogTemp, Warning, TEXT("-------------------"));
+    for (int32 i = 0; i < SplashLocations.Num(); ++i)
+    {
+        FVector Pos = SplashLocations[i];
 
+        float NoiseValue = (FMath::PerlinNoise3D(
+            FVector(Pos.X * NoiseScale, Pos.Y * NoiseScale, Time * NoiseSpeed)
+        ) + 1.f) * 0.5f;
+
+        if (NoiseValue > ActivationThreshold)
+        {
+            CellStates[i] = 2; // DIRECTLY mark as HOT
+        }
+    }
+}
+
+void ANoiseNiagaraActor::UpdateCellularAutomata()
+{
+    if (CellStates.Num() == 0) return;
+
+    const float NeighborRadius = MinDistance * 1.5f;
+
+    for (int32 i = 0; i < CellStates.Num(); ++i)
+    {
+        int32 CurrentState = CellStates[i];
+        int32 HotNeighbors = CountHotNeighbors(i, NeighborRadius);
+
+        if (CurrentState == 0)
+        {
+            if (HotNeighbors >= HeatSpreadThreshold)
+                NextCellStates[i] = 1;
+            else
+                NextCellStates[i] = 0;
+        }
+        else if (CurrentState == 1)
+        {
+            NextCellStates[i] = 2;
+        }
+        else if (CurrentState == 2)
+        {
+            if (FMath::FRand() < CoolingChance)
+                NextCellStates[i] = 0;
+            else
+                NextCellStates[i] = 2;
+        }
+    }
+
+    CellStates = NextCellStates;
+
+    // NOW update Niagara based ONLY on CA state
+    UpdateNiagaraFromCellState();
+}
+
+void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
+{
     for (int32 i = 0; i < SpawnedSplashEmitters.Num(); ++i)
     {
         UNiagaraComponent* Splash = SpawnedSplashEmitters[i];
         UNiagaraComponent* Smoke = SpawnedSmokeEmitters.IsValidIndex(i) ? SpawnedSmokeEmitters[i] : nullptr;
 
-        if (!Splash || !SplashLocations.IsValidIndex(i))
-            continue;
+        if (!Splash) continue;
 
-        FVector Pos = SplashLocations[i];
+        bool bHot = CellStates[i] == 2;
+		bool bHeatingUp = CellStates[i] == 1;
+		bool bCool = CellStates[i] == 0;
 
-        // Perlin noise (optional, you can replace with your own noise logic)
-        float NoiseValue = (FMath::PerlinNoise3D(FVector(Pos.X * NoiseScale, Pos.Y * NoiseScale, Time * NoiseSpeed)) + 1.f) * 0.5f;
-
-        bool bHotSpot = CellStates.IsValidIndex(i) && CellStates[i] == 2;
-
-        if (NoiseValue > ActivationThreshold || bHotSpot)
+        if (bHot)
         {
-            UE_LOG(LogTemp, Warning, TEXT("Noise value: %f"), NoiseValue);
-            UE_LOG(LogTemp, Warning, TEXT("bHotSpot %s"), bHotSpot ? TEXT("true") : TEXT("false"));
-
-            Splash->SetVariableFloat(TEXT("User.HeatIntensity"), bHotSpot ? 1.0f : NoiseValue);
+            Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 1.0f);
             Splash->Activate(true);
+
+            DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Red, false, 5.f);
 
             if (Smoke)
             {
-                StartGasEmission(Smoke);
+                TriggerGasBurst(i, 0.25f);
+            }
+        }
+        else if (bHeatingUp) {
+            Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 0.7f);
+            Splash->Activate(true);
+
+            DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Yellow, false, 5.f);
+            if (Smoke)
+            {
+                TriggerGasBurst(i, 0.15f);
+            }
+        }
+        else if (bCool) {
+            Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 0.4f);
+            Splash->Activate(true);
+
+            DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Blue, false, 5.f);
+            if (Smoke)
+            {
+                TriggerGasBurst(i, 0.05f);
             }
         }
     }
-}
-
-void ANoiseNiagaraActor::StartGasEmission(UNiagaraComponent* SmokeEmitter)
-{
-    if (!SmokeEmitter) return;
-
-    SmokeEmitter->SetVariableBool(TEXT("User.EmitGas"), true);
-    SmokeEmitter->Activate(true);
-
-    FTimerHandle LocalTimerHandle;
-    GetWorld()->GetTimerManager().SetTimer(
-        LocalTimerHandle,
-        [this, SmokeEmitter]()
-        {
-            StopGasEmission(SmokeEmitter);
-        },
-        0.25f,
-        false
-    );
-}
-
-void ANoiseNiagaraActor::StopGasEmission(UNiagaraComponent* SmokeEmitter)
-{
-    if (!SmokeEmitter) return;
-    SmokeEmitter->SetVariableBool(TEXT("User.EmitGas"), false);
 }
 
 bool ANoiseNiagaraActor::GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor)
@@ -188,8 +201,18 @@ bool ANoiseNiagaraActor::GetFloorHit(const FVector& XYLocation, FVector& OutHitL
     Params.bTraceComplex = true;
     Params.AddIgnoredActor(IgnoreActor);
 
-    bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
-    if (bHit) OutHitLocation = Hit.ImpactPoint;
+    bool bHit = World->LineTraceSingleByChannel(
+        Hit,
+        Start,
+        End,
+        ECC_Visibility,
+        Params
+    );
+
+    if (bHit)
+    {
+        OutHitLocation = Hit.ImpactPoint;
+    }
 
     return bHit;
 }
@@ -213,36 +236,30 @@ int32 ANoiseNiagaraActor::CountHotNeighbors(int32 Index, float Radius)
     return Count;
 }
 
-void ANoiseNiagaraActor::UpdateCellularAutomata()
+void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout)
 {
-    if (CellStates.Num() == 0) return;
+    if (!SpawnedSmokeEmitters.IsValidIndex(Index))
+        return;
 
-    const float NeighborRadius = MinDistance * 0.8f;
+    UNiagaraComponent* Smoke = SpawnedSmokeEmitters[Index];
+    if (!Smoke)
+        return;
 
-    for (int32 i = 0; i < CellStates.Num(); ++i)
-    {
-        int32 CurrentState = CellStates[i];
-        int32 HotNeighbors = CountHotNeighbors(i, NeighborRadius);
+    Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
+    Smoke->Activate(true);
 
-        if (CurrentState == 0) // Cold
+    FTimerHandle LocalTimerHandle;
+
+    GetWorld()->GetTimerManager().SetTimer(
+        LocalTimerHandle,
+        [Smoke]()
         {
-            if (HotNeighbors >= HeatSpreadThreshold || FMath::FRand() < HotProbability)
-                NextCellStates[i] = 1; // Heating
-            else
-                NextCellStates[i] = 0;
-        }
-        else if (CurrentState == 1) // Heating -> Hot
-        {
-            NextCellStates[i] = 2;
-        }
-        else if (CurrentState == 2) // Hot -> Cool
-        {
-            if (FMath::FRand() < CoolingChance)
-                NextCellStates[i] = 0;
-            else
-                NextCellStates[i] = 2;
-        }
-    }
-
-    CellStates = NextCellStates;
+            if (Smoke)
+            {
+                Smoke->SetVariableBool(TEXT("User.EmitGas"), false);
+            }
+        },
+        timeout,
+        false
+    );
 }

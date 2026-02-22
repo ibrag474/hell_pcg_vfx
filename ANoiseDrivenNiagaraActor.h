@@ -27,12 +27,13 @@ protected:
 	virtual void BeginPlay() override;
 
 	void SpawnEmitters();
-	void ActivateEmittersByNoise();
-	void StartGasEmission(UNiagaraComponent* SmokeEmitter);
-	void StopGasEmission(UNiagaraComponent* SmokeEmitter);
 	bool GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor);
 	int32 CountHotNeighbors(int32 Index, float Radius);
+	void SeedHotspotsFromPerlin();
+	void RunSimulationStep();
 	void UpdateCellularAutomata();
+	void UpdateNiagaraFromCellState();
+	void TriggerGasBurst(int32 Index, float timeout);
 
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
