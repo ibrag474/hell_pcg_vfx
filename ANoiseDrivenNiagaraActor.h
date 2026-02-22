@@ -31,6 +31,8 @@ protected:
 	void StartGasEmission(UNiagaraComponent* SmokeEmitter);
 	void StopGasEmission(UNiagaraComponent* SmokeEmitter);
 	bool GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor);
+	int32 CountHotNeighbors(int32 Index, float Radius);
+	void UpdateCellularAutomata();
 
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
@@ -58,7 +60,19 @@ public:
 	float NoiseSpeed = 0.2f;
 
 	UPROPERTY(EditAnywhere, Category = "Noise")
-	float ActivationThreshold = 0.6f;
+	float ActivationThreshold = 0.8f;
+
+	UPROPERTY(EditAnywhere, Category = "Cellular Automata")
+	float HotProbability = 0.01f; // spontaneous ignition
+
+	UPROPERTY(EditAnywhere, Category = "Cellular Automata")
+	int32 HeatSpreadThreshold = 1; // neighbors required to ignite
+
+	UPROPERTY(EditAnywhere, Category = "Cellular Automata")
+	float CoolingChance = 0.3f; // chance hot cell cools
+
+	UPROPERTY(EditAnywhere, Category = "Cellular Automata")
+	float CellUpdateInterval = 0.1f; // chance hot cell cools
 
 private:
 	UPROPERTY()
@@ -70,5 +84,12 @@ private:
 	UPROPERTY()
 	TArray<FVector> SplashLocations;
 
+	UPROPERTY()
+	TArray<int32> CellStates;
+
+	UPROPERTY()
+	TArray<int32> NextCellStates;
+
 	FTimerHandle LavaSplashActivationTimerHandle;
+	FTimerHandle CellularAutomataTimerHandle;
 };
