@@ -73,7 +73,7 @@ public:
 	float CoolingChance = 0.3f; // chance hot cell cools
 
 	UPROPERTY(EditAnywhere, Category = "Cellular Automata")
-	float CellUpdateInterval = 0.1f; // chance hot cell cools
+	FFloatInterval CellUpdateIntervalRange = FFloatInterval(1.5f, 3.0f);
 
 private:
 	UPROPERTY()

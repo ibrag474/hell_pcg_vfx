@@ -6,15 +6,11 @@
 #include "DrawDebugHelpers.h"
 #include "TimerManager.h"
 #include "Math/UnrealMathUtility.h"
+#include "Math/Interval.h"
 
 ANoiseNiagaraActor::ANoiseNiagaraActor()
 {
     PrimaryActorTick.bCanEverTick = false;
-
-    CellUpdateInterval = 0.2f;      // CA propagation
-
-    HeatSpreadThreshold = 2;
-    CoolingChance = 0.2f;
 }
 
 void ANoiseNiagaraActor::BeginPlay()
@@ -73,7 +69,7 @@ void ANoiseNiagaraActor::SpawnEmitters()
         LavaSplashActivationTimerHandle,
         this,
         &ANoiseNiagaraActor::RunSimulationStep,
-        2.0f,
+        FMath::RandRange(CellUpdateIntervalRange.Min, CellUpdateIntervalRange.Max),
         true
     );
 }
@@ -162,17 +158,17 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
 
             if (Smoke)
             {
-                TriggerGasBurst(i, 0.25f);
+                TriggerGasBurst(i, 0.4f);
             }
         }
         else if (bHeatingUp) {
-            Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 0.7f);
+            Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 0.6f);
             Splash->Activate(true);
 
             DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Yellow, false, 5.f);
             if (Smoke)
             {
-                TriggerGasBurst(i, 0.15f);
+                TriggerGasBurst(i, 0.1f);
             }
         }
         else if (bCool) {
@@ -182,7 +178,7 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
             DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Blue, false, 5.f);
             if (Smoke)
             {
-                TriggerGasBurst(i, 0.05f);
+                TriggerGasBurst(i, 0.08f);
             }
         }
     }
