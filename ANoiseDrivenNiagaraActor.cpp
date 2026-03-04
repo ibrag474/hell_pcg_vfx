@@ -45,7 +45,7 @@ void ANoiseNiagaraActor::SpawnEmitters()
         }
 
         FVector SmokeLocation = FloorHitLocation;
-        SmokeLocation.Z -= 50.f;
+        SmokeLocation.Z -= 150.f;
 
         UNiagaraComponent* Smoke = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
             GetWorld(), SmokeNiagaraSystem,
@@ -158,7 +158,7 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
 
             if (Smoke)
             {
-                TriggerGasBurst(i, 0.4f);
+                TriggerGasBurst(i, 0.6f, 120.f);
             }
         }
         else if (bHeatingUp) {
@@ -168,7 +168,7 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
             DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Yellow, false, 5.f);
             if (Smoke)
             {
-                TriggerGasBurst(i, 0.1f);
+                TriggerGasBurst(i, 0.3f, 70.f);
             }
         }
         else if (bCool) {
@@ -178,7 +178,7 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
             DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Blue, false, 5.f);
             if (Smoke)
             {
-                TriggerGasBurst(i, 0.08f);
+                TriggerGasBurst(i, 0.2f, 40.f);
             }
         }
     }
@@ -232,7 +232,7 @@ int32 ANoiseNiagaraActor::CountHotNeighbors(int32 Index, float Radius)
     return Count;
 }
 
-void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout)
+void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout, float emitRadius)
 {
     if (!SpawnedSmokeEmitters.IsValidIndex(Index))
         return;
@@ -242,6 +242,7 @@ void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout)
         return;
 
     Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
+    Smoke->SetVariableFloat(TEXT("User.EmitRadius"), emitRadius);
     Smoke->Activate(true);
 
     FTimerHandle LocalTimerHandle;

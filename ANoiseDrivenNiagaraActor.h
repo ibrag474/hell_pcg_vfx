@@ -33,7 +33,7 @@ protected:
 	void RunSimulationStep();
 	void UpdateCellularAutomata();
 	void UpdateNiagaraFromCellState();
-	void TriggerGasBurst(int32 Index, float timeout);
+	void TriggerGasBurst(int32 Index, float timeout, float emitRadius);
 
 public:
 	UPROPERTY(EditAnywhere, Category = "Niagara")
