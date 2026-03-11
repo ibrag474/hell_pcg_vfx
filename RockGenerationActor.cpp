@@ -94,8 +94,13 @@ void ARockGenerationActor::GenerateRocks()
 			if (!Grid[x + y * GridSize])
 				continue;
 
-			FVector Pos = Origin +
-				FVector(x * CellSize, y * CellSize, 0);
+			float HalfSize = GridSize * CellSize * 0.5f;
+
+			FVector Pos = Origin + FVector(
+				x * CellSize - HalfSize,
+				y * CellSize - HalfSize,
+				0
+			);
 
 			Pos.X += RandomStream.FRandRange(-CellSize * 0.4f, CellSize * 0.4f);
 			Pos.Y += RandomStream.FRandRange(-CellSize * 0.4f, CellSize * 0.4f);
@@ -138,6 +143,11 @@ void ARockGenerationActor::SpawnRock(FVector Location)
 		Tangents,
 		true
 	);
+
+	if (RockMaterial)
+	{
+		Mesh->SetMaterial(0, RockMaterial);
+	}
 }
 
 void ARockGenerationActor::GenerateRockMesh(
@@ -147,7 +157,7 @@ void ARockGenerationActor::GenerateRockMesh(
 {
 	const int LatSegments = 12;
 	const int LonSegments = 12;
-	const float Radius = 200.0f;
+	const float Radius = 80.0f;
 
 	for (int lat = 0; lat <= LatSegments; lat++)
 	{
@@ -162,7 +172,18 @@ void ARockGenerationActor::GenerateRockMesh(
 			P.Y = FMath::Sin(theta) * FMath::Sin(phi);
 			P.Z = FMath::Cos(theta);
 
-			float Noise = FractalNoise3D(P * 3.0f) * 80.0f;
+			float NoiseAmplitudeLarge = 20.0f;
+			float NoiseFrequencyLarge = 1.0f;
+			float NoiseAmplitudeMedium = 10.0f;
+			float NoiseFrequencyMedium = 3.0f;
+			float NoiseAmplitudeSmall = 5.0f;
+			float NoiseFrequencySmall = 8.0f;
+
+			float large = FractalNoise3D(P * NoiseFrequencyLarge) * NoiseAmplitudeLarge;
+			float medium = FractalNoise3D(P * NoiseFrequencyMedium) * NoiseAmplitudeMedium;
+			float small = FractalNoise3D(P * NoiseFrequencySmall) * NoiseAmplitudeSmall;
+
+			float Noise = large + medium + small;
 
 			FVector Vertex = P * (Radius + Noise);
 

@@ -22,10 +22,13 @@ protected:
 
 public:	
 
+	UPROPERTY(EditAnywhere, Category = "Rock Generation")
+	UMaterialInterface* RockMaterial;
+
 	/* --- Cellular Automata --- */
 
-	int GridSize = 40;
-	float CellSize = 800.0f;
+	int GridSize = 10;
+	float CellSize = 200.0f;
 
 	TArray<bool> Grid;
 

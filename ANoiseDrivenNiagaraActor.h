@@ -36,6 +36,9 @@ protected:
 	void TriggerGasBurst(int32 Index, float timeout, float emitRadius);
 
 public:
+	UPROPERTY(EditAnywhere, Category = "Debug")
+	bool DrawDebugSpheres = true;
+
 	UPROPERTY(EditAnywhere, Category = "Niagara")
 	UNiagaraSystem* LavaSplashNiagaraSystem;
 

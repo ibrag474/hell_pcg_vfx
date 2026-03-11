@@ -29,7 +29,10 @@ void ANoiseNiagaraActor::SpawnEmitters()
         if (!GetFloorHit(Location, FloorHitLocation, nullptr))
             continue;
 
-        DrawDebugSphere(GetWorld(), FloorHitLocation, 40.f, 8, FColor::Green, false, 60.f);
+        if (DrawDebugSpheres)
+        {
+            DrawDebugSphere(GetWorld(), FloorHitLocation, 40.f, 8, FColor::Green, false, 60.f);
+        }
 
         UNiagaraComponent* Splash = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
             GetWorld(), LavaSplashNiagaraSystem,
@@ -154,7 +157,10 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
             Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 1.0f);
             Splash->Activate(true);
 
-            DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Red, false, 5.f);
+            if (DrawDebugSpheres) 
+            {
+                DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Red, false, 5.f);
+            }
 
             if (Smoke)
             {
@@ -165,7 +171,11 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
             Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 0.6f);
             Splash->Activate(true);
 
-            DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Yellow, false, 5.f);
+            if (DrawDebugSpheres)
+            {
+                DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Yellow, false, 5.f);
+            }
+
             if (Smoke)
             {
                 TriggerGasBurst(i, 0.3f, 70.f);
@@ -175,7 +185,11 @@ void ANoiseNiagaraActor::UpdateNiagaraFromCellState()
             Splash->SetVariableFloat(TEXT("User.HeatIntensity"), 0.4f);
             Splash->Activate(true);
 
-            DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Blue, false, 5.f);
+            if (DrawDebugSpheres)
+            {
+                DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, FColor::Blue, false, 5.f);
+            }
+
             if (Smoke)
             {
                 TriggerGasBurst(i, 0.2f, 40.f);
