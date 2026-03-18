@@ -29,10 +29,10 @@ protected:
 	void SpawnEmitters();
 	bool GetFloorHit(const FVector& XYLocation, FVector& OutHitLocation, AActor* IgnoreActor);
 	int32 CountHotNeighbors(int32 Index, float Radius);
-	void SeedHotspotsFromPerlin();
-	void RunSimulationStep();
-	void UpdateCellularAutomata();
-	void UpdateNiagaraFromCellState();
+	void RunSimulationStepForCell(int32 Index);
+	void SeedHotspotForCell(int32 i);
+	void UpdateCellForIndex(int32 i);
+	void UpdateNiagaraForIndex(int32 i);
 	void TriggerGasBurst(int32 Index, float timeout, float emitRadius);
 
 public:
@@ -92,7 +92,7 @@ private:
 	TArray<int32> CellStates;
 
 	UPROPERTY()
-	TArray<int32> NextCellStates;
+	TArray<FTimerHandle> PerEmitterTimers;
 
 	FTimerHandle LavaSplashActivationTimerHandle;
 	FTimerHandle CellularAutomataTimerHandle;
