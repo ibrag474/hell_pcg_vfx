@@ -27,7 +27,10 @@ public:
 
 	/* --- Cellular Automata --- */
 
+	UPROPERTY(EditAnywhere, Category = "Rock Generation")
 	int GridSize = 10;
+
+	UPROPERTY(EditAnywhere, Category = "Rock Generation")
 	float CellSize = 200.0f;
 
 	TArray<bool> Grid;
