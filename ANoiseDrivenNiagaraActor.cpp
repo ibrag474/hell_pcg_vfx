@@ -216,7 +216,10 @@ int32 ANoiseNiagaraActor::CountHotNeighbors(int32 Index, float Radius)
         if (i == Index) continue;
 
         if (CellStates[i] == 2 &&
-            FVector::DistSquared(Center, SplashLocations[i]) <= Radius * Radius)
+            FVector2D::DistSquared(
+                FVector2D(Center), 
+                FVector2D(SplashLocations[i])
+            ) <= Radius * Radius)
         {
             Count++;
         }
