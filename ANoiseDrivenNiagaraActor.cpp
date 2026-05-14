@@ -16,7 +16,14 @@ ANoiseNiagaraActor::ANoiseNiagaraActor()
 void ANoiseNiagaraActor::BeginPlay()
 {
     Super::BeginPlay();
+
+    double StartTime = FPlatformTime::Seconds();
     SpawnEmitters();
+    double EndTime = FPlatformTime::Seconds();
+
+    UE_LOG(LogTemp, Warning, TEXT("Emiteriu inicializavimas (EmitterCount: %d) uztruko: %f ms"),
+        SpawnedSplashEmitters.Num(),
+        (EndTime - StartTime) * 1000.0);
 }
 
 void ANoiseNiagaraActor::SpawnEmitters()
@@ -26,13 +33,18 @@ void ANoiseNiagaraActor::SpawnEmitters()
     for (const FVector& Location : Locations)
     {
         FVector FloorHitLocation;
-        if (!GetFloorHit(Location, FloorHitLocation, nullptr))
+        if (!GetFloorHit(Location, FloorHitLocation, nullptr)) {
+            UE_LOG(LogTemp, Warning, TEXT("Did not hit the floor"));
             continue;
+        }
 
         if (DrawDebugSpheres)
         {
             DrawDebugSphere(GetWorld(), FloorHitLocation, 40.f, 8, FColor::Green, false, 60.f);
         }
+
+        UE_LOG(LogTemp, Warning, TEXT("Coordinate %f, %f, %f"),
+            FloorHitLocation.X, FloorHitLocation.Y, FloorHitLocation.Z);
 
         UNiagaraComponent* Splash = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
             GetWorld(), LavaSplashNiagaraSystem,
@@ -92,9 +104,20 @@ void ANoiseNiagaraActor::RunSimulationStepForCell(int32 Index)
 {
     if (!CellStates.IsValidIndex(Index)) return;
 
+    double StartTime = FPlatformTime::Seconds();
+
     SeedHotspotForCell(Index);
     UpdateCellForIndex(Index);
     UpdateNiagaraForIndex(Index);
+
+    double EndTime = FPlatformTime::Seconds();
+
+    if (Index == 0)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Vieno ląstelio atnaujinimas (emiteriu: %d) uztruko: %f ms"),
+            CellStates.Num(),
+            (EndTime - StartTime) * 1000.0);
+    }
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -236,9 +259,9 @@ void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout, float emitR
     if (!Smoke)
         return;
 
-    Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
+    //Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
     Smoke->SetVariableFloat(TEXT("User.EmitRadius"), emitRadius);
-    Smoke->Activate(true);
+    //Smoke->Activate(true);
 
     FTimerHandle LocalTimerHandle;
 
