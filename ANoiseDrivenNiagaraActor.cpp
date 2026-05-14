@@ -43,6 +43,7 @@ void ANoiseNiagaraActor::SpawnEmitters()
 
         if (Splash)
         {
+			Splash->SetVariableFloat(TEXT("User.TerrainHeightAtXY"), FloorHitLocation.Z);
             SpawnedSplashEmitters.Add(Splash);
             SplashLocations.Add(FloorHitLocation);
         }
@@ -236,9 +237,9 @@ void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout, float emitR
     if (!Smoke)
         return;
 
-    Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
+    //Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
     Smoke->SetVariableFloat(TEXT("User.EmitRadius"), emitRadius);
-    Smoke->Activate(true);
+    //Smoke->Activate(true);
 
     FTimerHandle LocalTimerHandle;
 
