@@ -11,6 +11,10 @@
 ANoiseNiagaraActor::ANoiseNiagaraActor()
 {
     PrimaryActorTick.bCanEverTick = false;
+
+    Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
+    RootComponent = Root;
 }
 
 void ANoiseNiagaraActor::BeginPlay()
@@ -21,14 +25,18 @@ void ANoiseNiagaraActor::BeginPlay()
 
 void ANoiseNiagaraActor::SpawnEmitters()
 {
+    FVector Origin = GetActorLocation();
     TArray<FVector> Locations = Poisson::Generate2D(MinDistance, AreaSize, EmitterCount, FixedZ);
 
     for (const FVector& Location : Locations)
     {
+        FVector WorldLocation = Origin + Location;
+
         FVector FloorHitLocation;
-        if (!GetFloorHit(Location, FloorHitLocation, nullptr))
+        if (!GetFloorHit(WorldLocation, FloorHitLocation, nullptr))
             continue;
 
+        UE_LOG(LogTemp, Warning, TEXT("%s"), *GetActorLocation().ToString());
         if (DrawDebugSpheres)
         {
             DrawDebugSphere(GetWorld(), FloorHitLocation, 40.f, 8, FColor::Green, false, 60.f);
@@ -160,12 +168,22 @@ void ANoiseNiagaraActor::UpdateNiagaraForIndex(int32 i)
         DrawDebugSphere(GetWorld(), Splash->GetComponentLocation(), 40.f, 8, Color, false, 2.f);
     }
 
-    if (Smoke)
+    if (Smoke && EmitSmoke)
     {
         float Strength = (State == 2) ? 0.6f : (State == 1) ? 0.3f : 0.2f;
         float Radius   = (State == 2) ? 120.f : (State == 1) ? 70.f : 40.f;
+        
+        FTimerHandle LocalTimerHandle;
 
-        TriggerGasBurst(i, Strength, Radius);
+        GetWorld()->GetTimerManager().SetTimer(
+            LocalTimerHandle,
+            [this, i, Strength, Radius]()
+            {
+                TriggerGasBurst(i, Strength, Radius);
+            },
+            1.0f,
+            false
+        );
     }
 }
 
@@ -240,9 +258,9 @@ void ANoiseNiagaraActor::TriggerGasBurst(int32 Index, float timeout, float emitR
     if (!Smoke)
         return;
 
-    //Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
+    Smoke->SetVariableBool(TEXT("User.EmitGas"), true);
     Smoke->SetVariableFloat(TEXT("User.EmitRadius"), emitRadius);
-    //Smoke->Activate(true);
+    Smoke->Activate(true);
 
     FTimerHandle LocalTimerHandle;
 

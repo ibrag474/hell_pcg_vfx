@@ -20,6 +20,9 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
+	UPROPERTY(VisibleAnywhere)
+	USceneComponent* Root;
+
 public:	
 
 	UPROPERTY(EditAnywhere, Category = "Rock Generation")

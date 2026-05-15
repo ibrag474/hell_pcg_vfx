@@ -11,9 +11,12 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Math/UnrealMathUtility.h"
 
+#include "Components/SceneComponent.h"
+
 #include "Poisson.h"
 
 #include "ANoiseDrivenNiagaraActor.generated.h"
+
 
 UCLASS()
 class HELL_API ANoiseNiagaraActor : public AActor
@@ -44,6 +47,9 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Niagara")
 	UNiagaraSystem* SmokeNiagaraSystem;
+
+	UPROPERTY(EditAnywhere, Category = "Niagara")
+	bool EmitSmoke = true;
 
 	UPROPERTY(EditAnywhere, Category = "Poisson")
 	int32 EmitterCount = 100;
@@ -96,4 +102,8 @@ private:
 
 	FTimerHandle LavaSplashActivationTimerHandle;
 	FTimerHandle CellularAutomataTimerHandle;
+
+protected:
+	UPROPERTY(VisibleAnywhere)
+	USceneComponent* Root;
 };
